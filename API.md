@@ -72,7 +72,7 @@ Useful test identities:
 | Send `X-Dev-Email` | What you should see |
 |---|---|
 | `tester@example.com` | a normal user: all 3 executives |
-| `priya.raman@demo-exec.example` | logged in as the CTO: the CTO is never listed |
+| `cto.tester@example.com` | logged in as the CTO (also a real Cognito test user): the CTO is never listed |
 | `arjun.mehta@demo-exec.example` | logged in as the CFO: the CFO is never listed |
 
 Once Cognito is on, the `X-Dev-Email` header stops working and only real ID tokens are accepted.
