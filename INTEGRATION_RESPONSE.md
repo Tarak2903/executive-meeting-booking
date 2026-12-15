@@ -17,12 +17,12 @@
   - `VITE_BOOKING_API_URL`: backend base URL (default http://localhost:8000)
   - `VITE_BOOKING_DEV_EMAIL`: when set, sends `X-Dev-Email` and no token; must be empty in shared builds
   - `VITE_COGNITO_USER_POOL_ID`, `VITE_COGNITO_CLIENT_ID`: Cognito ids for local dev (deployed build still reads /config.json)
-- Branch name with the changes: none. The folder is not a git repo, so no branch was possible. The pre-change `frontend/src` is copied to `frontend-src-backup-pre-integration/`.
+- Branch name with the changes: `main` of https://github.com/Tarak2903/executive-meeting-booking (new repo with only the frontend; the old backend/infra code was deleted).
 
 ## 3. Test users for self-exclusion
 | Cognito email | Should act as (CTO / CFO / CHRO / normal user) |
 |---|---|
-| (none needed: users sign up themselves; executives are already in DynamoDB) | |
+| (users sign up themselves) | normal user. For self-exclusion tests, sign up with the same email as an executive in the Executives table (needs a real inbox for the verification code). |
 
 ## 4. What was changed
 - `frontend/src/api.ts`: rewritten. Single API client (base URL env, ID-token or X-Dev-Email, typed `ApiError`, 60 s search / 20 s other timeouts, typed helpers for every endpoint, `errorText()` mapping per INTEGRATION 4.3).
@@ -34,11 +34,11 @@
 - Old backend, infra and unused components were later deleted from the repo (the AWS resources themselves were not touched).
 
 ## 5. Executives data from the old app (if any)
-Old app executives were Cognito users with profiles in `MeetingsApp` (Operations Head, Engineering Head, Business Head; emails in infra/provision.mjs). Titles, topics and hours would need to be supplied by the human if they should be loaded into the new Executives table. Otherwise: use the 3 demo executives.
+none. The Executives table in DynamoDB already holds the executives; the old app had no data to migrate.
 
 ## 6. Test results
 - Build / lint / tests: `npm run build` (tsc + vite) passes. The frontend has no lint script or tests.
-- Against the live backend: not run. `http://localhost:8000/health` was not reachable, so none of the INTEGRATION step 3 checks (search, no-match, self-exclusion, dates/times/book, 409) have been performed.
+- Against the live backend: not run (backend was not reachable at http://localhost:8000/health when this was written), so search, no-match, self-exclusion, dates/times/booking and the 409 case are all untested.
 
 ## 7. Gaps and requests for the backend
 - Old-app features the new backend lacks: cancel booking, accept/decline workflow, guest invites, notifications, admin editing of executives, calendar view of the user's own week, 60-min duration is supported by the API but untested.
