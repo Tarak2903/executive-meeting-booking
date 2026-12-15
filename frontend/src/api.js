@@ -1,7 +1,8 @@
 // Client for the booking backend (see ../API.md). Every screen goes through `api()`.
-import { authToken, logout } from './auth'
+import { authToken, cfg, cognitoMode, logout } from './auth'
 
-export const API_URL = (import.meta.env.VITE_BOOKING_API_URL ?? 'http://localhost:8000').replace(/\/$/, '')
+// Read on every call so a changed config.json value is used without rebuilding.
+export const apiUrl = () => (cfg.apiUrl ?? 'http://localhost:8000').replace(/\/$/, '')
 // Dev-mode switch: when set, send X-Dev-Email and no Authorization header. Must be empty in shared builds.
 export const DEV_EMAIL = (import.meta.env.VITE_BOOKING_DEV_EMAIL ?? '').trim()
 
@@ -14,18 +15,29 @@ export class ApiError extends Error {
   }
 }
 
+// Sign out and go to /login (once), leaving the reason for the login page to show.
+async function sessionLost(reason) {
+  await logout()
+  sessionStorage.setItem('authError', reason || 'Your session has expired. Please sign in again.')
+  if (location.pathname !== '/login') location.href = '/login'
+}
+
 export async function api(path, opts = {}) {
   const headers = { 'content-type': 'application/json' }
   if (DEV_EMAIL) headers['x-dev-email'] = DEV_EMAIL
   else {
     const token = await authToken() // fresh each call; Amplify refreshes it
+    if (!token && cognitoMode()) { // never call the API without a token
+      await sessionLost('Please sign in to continue.')
+      throw new ApiError(401, 'unauthorized', 'Please sign in to continue.')
+    }
     if (token) headers.authorization = `Bearer ${token}`
   }
   const ctl = new AbortController()
   const timer = setTimeout(() => ctl.abort(), opts.timeoutMs ?? 20_000)
   let r
   try {
-    r = await fetch(API_URL + path, {
+    r = await fetch(apiUrl() + path, {
       method: opts.method ?? (opts.body ? 'POST' : 'GET'), headers, signal: ctl.signal,
       body: opts.body ? JSON.stringify(opts.body) : undefined,
     })
@@ -33,7 +45,7 @@ export async function api(path, opts = {}) {
     throw new ApiError(0, e.name === 'AbortError' ? 'timeout' : 'network_error', 'Booking service unreachable, try again shortly.')
   } finally { clearTimeout(timer) }
   const j = await r.json().catch(() => ({}))
-  if (r.status === 401 && !DEV_EMAIL) { await logout(); location.href = '/login' }
+  if (r.status === 401 && !DEV_EMAIL) await sessionLost(j.detail)
   if (!r.ok) throw new ApiError(r.status, j.error ?? 'error', j.detail ?? '')
   return j
 }

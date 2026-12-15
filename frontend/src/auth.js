@@ -1,8 +1,9 @@
 import { Amplify } from 'aws-amplify'
 import { fetchAuthSession, getCurrentUser, signIn, signOut, signUp, confirmSignUp } from 'aws-amplify/auth'
 
-// Cognito ids come from /config.json (written at deploy time) or, for local dev, from VITE_COGNITO_* env vars.
+// Runtime config. Precedence: /config.json (public/config.json) -> VITE_* env vars -> defaults.
 export const cfg = {
+  apiUrl: import.meta.env.VITE_BOOKING_API_URL || undefined,
   userPoolId: import.meta.env.VITE_COGNITO_USER_POOL_ID || undefined,
   userPoolClientId: import.meta.env.VITE_COGNITO_CLIENT_ID || undefined,
 }
@@ -12,14 +13,20 @@ let authed = false
 export const isAuthed = () => authed
 export const cognitoMode = () => !!cfg.userPoolId
 
-export async function initAuth() {
-  if (devMode) { authed = true; return }
+// Loaded on every page load, never cached, so editing public/config.json + refresh is enough (no restart/rebuild).
+async function loadRuntimeConfig() {
   try {
-    const r = await fetch('/config.json')
-    if (r.ok && (r.headers.get('content-type') ?? '').includes('json')) {
-      const j = await r.json(); if (j.userPoolId) Object.assign(cfg, j)
-    }
-  } catch { /* dev */ }
+    const r = await fetch('/config.json', { cache: 'no-store' })
+    if (!r.ok || !(r.headers.get('content-type') ?? '').includes('json')) return // no file: keep env values
+    const j = await r.json()
+    for (const k of ['apiUrl', 'userPoolId', 'userPoolClientId'])
+      if (typeof j[k] === 'string' && j[k].trim()) cfg[k] = j[k].trim()
+  } catch { /* unreadable file: keep env values */ }
+}
+
+export async function initAuth() {
+  await loadRuntimeConfig() // first, so dev mode also gets apiUrl
+  if (devMode) { authed = true; return }
   if (cognitoMode()) {
     Amplify.configure({ Auth: { Cognito: { userPoolId: cfg.userPoolId, userPoolClientId: cfg.userPoolClientId } } })
     try { await getCurrentUser(); authed = true } catch { authed = false }

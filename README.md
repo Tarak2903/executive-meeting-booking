@@ -14,8 +14,13 @@ npm run build
 ## Config (`frontend/.env.local`)
 | Variable | Purpose |
 |---|---|
-| `VITE_BOOKING_API_URL` | Backend base URL (default `http://localhost:8000`) |
+| `VITE_BOOKING_API_URL` | Fallback backend URL when `config.json` is missing (default `http://localhost:8000`) |
 | `VITE_COGNITO_USER_POOL_ID`, `VITE_COGNITO_CLIENT_ID` | Cognito pool and app client (not secrets) |
 | `VITE_BOOKING_DEV_EMAIL` | Dev only: sends `X-Dev-Email` instead of a token. Keep empty otherwise. |
 
 The frontend sends the Cognito **ID token** as `Authorization: Bearer <token>`. Executives live in the backend's DynamoDB table; users are created through sign-up.
+
+## Runtime config (`frontend/public/config.json`)
+Copy `frontend/public/config.example.json` to `frontend/public/config.json` (git-ignored). It holds `apiUrl`, `userPoolId` and `userPoolClientId`, all public values, never secrets. It is read on every page load and wins over the `VITE_*` env vars.
+
+**Backend address changed?** Edit `frontend/public/config.json` → `apiUrl`, then refresh the browser. No restart or rebuild needed.

@@ -1,6 +1,8 @@
 # Executive Meeting Booking — API contract (v0.2)
 
-Base URL (local PoC): `http://<backend-host>:8000`. Interactive docs: `/docs`.
+Base URL (local PoC): `http://<backend-host>:8000`. The frontend reads it at runtime from `apiUrl` in
+`/config.json`, so when the backend's address changes you only edit that file and refresh.
+Interactive docs: `/docs`.
 Machine-readable spec: `/openapi.json`. JSON in, JSON out.
 
 This file is the contract between the frontend and the backend. If something you need is missing or
@@ -58,9 +60,11 @@ Frontend ──HTTP + Cognito ID token──► FastAPI backend (runs on my lapt
 - The user can't cancel a booking yet (no DELETE endpoint). Tell me if the UI needs it.
 - If you get 503 `aws_session_expired`, my AWS login has expired. Ping me; it's a 1-minute fix.
 
-### Testing without Cognito (right now)
-Until the Cognito details are wired in, the backend runs with `DEV_AUTH=true`. Instead of the
-Authorization header, send:
+### Testing without Cognito (backend-owner local testing only)
+**Status: real Cognito login is ON** (pool `ap-south-1_iESwXx4wa`, client `8g41dk091u9r1b4sak1nritur`)
+and `DEV_AUTH` is **off**, so the header below is rejected. It only works if the backend owner
+turns `DEV_AUTH=true` back on for local testing. When it is on, instead of the Authorization
+header, send:
 ```
 X-Dev-Email: anyone@example.com
 ```

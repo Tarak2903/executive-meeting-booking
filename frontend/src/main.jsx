@@ -15,7 +15,8 @@ function Login() {
   const nav = useNavigate()
   const [mode, setMode] = React.useState('in')
   const [f, setF] = React.useState({ email: '', password: '', name: '', code: '' })
-  const [err, setErr] = React.useState('')
+  // Reason a 401 sent us here (set by api.js); shown once.
+  const [err, setErr] = React.useState(() => { const m = sessionStorage.getItem('authError'); sessionStorage.removeItem('authError'); return m || '' })
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
   const run = async (fn) => { setErr(''); try { await fn() } catch (e) { setErr(e.message) } }
   if (!cognitoMode()) return <div className="card narrow"><h1>Smart Meetings</h1>
