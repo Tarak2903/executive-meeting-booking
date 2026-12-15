@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { BrowserRouter, Link, Navigate, Route, Routes, useNavigate } from 'react-router-dom'
 import { QueryClient, QueryClientProvider, useQuery } from '@tanstack/react-query'
 import { DateTime } from 'luxon'
-import { Booking, DEV_EMAIL, getMe, Me, myBookings, tz } from './api'
+import { DEV_EMAIL, getMe, myBookings, tz } from './api'
 import { cognitoMode, confirm, initAuth, isAuthed, login, logout, register } from './auth'
 import { Book } from './Book'
 import './style.css'
@@ -13,11 +13,11 @@ const qc = new QueryClient({ defaultOptions: { queries: { refetchOnWindowFocus: 
 
 function Login() {
   const nav = useNavigate()
-  const [mode, setMode] = React.useState<'in' | 'up' | 'confirm'>('in')
+  const [mode, setMode] = React.useState('in')
   const [f, setF] = React.useState({ email: '', password: '', name: '', code: '' })
   const [err, setErr] = React.useState('')
-  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => setF({ ...f, [k]: e.target.value })
-  const run = async (fn: () => Promise<void>) => { setErr(''); try { await fn() } catch (e) { setErr((e as Error).message) } }
+  const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
+  const run = async (fn) => { setErr(''); try { await fn() } catch (e) { setErr(e.message) } }
   if (!cognitoMode()) return <div className="card narrow"><h1>Smart Meetings</h1>
     <p>Cognito is not configured. Set VITE_COGNITO_USER_POOL_ID and VITE_COGNITO_CLIENT_ID, or VITE_BOOKING_DEV_EMAIL for dev mode.</p></div>
   return <div className="card narrow"><h1>Smart Meetings</h1>{err && <p className="error">{err}</p>}
@@ -32,9 +32,9 @@ function Login() {
     {mode === 'confirm' && <button className="btn primary block" onClick={() => run(async () => { await confirm(f.email, f.code); await login(f.email, f.password); nav('/') })}>Confirm & sign in</button>}</div>
 }
 
-export const useMe = () => useQuery<Me>({ queryKey: ['me'], queryFn: getMe, enabled: isAuthed() })
+export const useMe = () => useQuery({ queryKey: ['me'], queryFn: getMe, enabled: isAuthed() })
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ children }) {
   const { data: me } = useMe(); const nav = useNavigate()
   if (!isAuthed()) return <Navigate to="/login" />
   return <>
@@ -45,10 +45,10 @@ function Shell({ children }: { children: React.ReactNode }) {
     <main>{children}</main></>
 }
 
-const fmt = (iso: string) => DateTime.fromISO(iso).setZone(tz).toFormat('ccc d LLL, h:mm a')
+const fmt = (iso) => DateTime.fromISO(iso).setZone(tz).toFormat('ccc d LLL, h:mm a')
 
 function Dashboard() {
-  const { data: bookings = [], isLoading, error } = useQuery<Booking[]>({ queryKey: ['bookings'], queryFn: myBookings })
+  const { data: bookings = [], isLoading, error } = useQuery({ queryKey: ['bookings'], queryFn: myBookings })
   return <section className="card"><h2>My bookings <small>({tz})</small></h2>
     {error && <p className="error">Booking service unavailable, try again shortly.</p>}
     {isLoading ? <p className="muted">Loading…</p> : bookings.length ? bookings.map(b => <div className="row" key={b.bookingId}>
@@ -56,7 +56,7 @@ function Dashboard() {
       : <p className="muted">You haven't booked any meetings.</p>}</section>
 }
 
-initAuth().then(() => createRoot(document.getElementById('root')!).render(
+initAuth().then(() => createRoot(document.getElementById('root')).render(
   <QueryClientProvider client={qc}><BrowserRouter><Routes>
     <Route path="/login" element={<Login />} />
     <Route path="/" element={<Shell><Dashboard /></Shell>} />

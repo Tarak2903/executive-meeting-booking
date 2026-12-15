@@ -1,6 +1,6 @@
 # Executive Meeting Booking: frontend
 
-React + Vite + TypeScript app. Users sign in with Amazon Cognito (self sign-up with email verification), describe a meeting topic, pick a matching executive, then a free date and time, and book it. All logic (matching, availability, booking) lives in the separate booking backend; see [API.md](API.md).
+React + Vite app (plain JavaScript/JSX). Users sign in with Amazon Cognito (self sign-up with email verification), describe a meeting topic, pick a matching executive, then a free date and time, and book it. All logic (matching, availability, booking) lives in the separate booking backend; see [API.md](API.md).
 
 ## Run
 ```

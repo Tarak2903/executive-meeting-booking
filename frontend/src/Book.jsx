@@ -1,34 +1,34 @@
 import { useState } from 'react'
 import { DateTime } from 'luxon'
-import { ApiError, Booking, createBooking, DatesResult, errorText, Executive, getDates, getSlots, searchExecutives, SearchResult, Slot, SlotsResult, tz } from './api'
+import { ApiError, createBooking, errorText, getDates, getSlots, searchExecutives, tz } from './api'
 
-type Step = 'topic' | 'executives' | 'date' | 'time'
 const DURATION = 30
+const STEPS = [['topic', 'Topic'], ['executives', 'Executive'], ['date', 'Date'], ['time', 'Time']]
 
 export function Book() {
-  const [step, setStep] = useState<Step>('topic')
+  const [step, setStep] = useState('topic')
   const [topic, setTopic] = useState(''); const [notes, setNotes] = useState('')
-  const [res, setRes] = useState<SearchResult | null>(null)
-  const [exec, setExec] = useState<Executive | null>(null)
-  const [dates, setDates] = useState<DatesResult | null>(null)
-  const [date, setDate] = useState<string | null>(null)
-  const [slots, setSlots] = useState<SlotsResult | null>(null)
-  const [pick, setPick] = useState<Slot | null>(null)
+  const [res, setRes] = useState(null)
+  const [exec, setExec] = useState(null)
+  const [dates, setDates] = useState(null)
+  const [date, setDate] = useState(null)
+  const [slots, setSlots] = useState(null)
+  const [pick, setPick] = useState(null)
   const [busy, setBusy] = useState(false); const [err, setErr] = useState(''); const [msg, setMsg] = useState('')
-  const [done, setDone] = useState<Booking | null>(null)
+  const [done, setDone] = useState(null)
 
-  const run = async (fn: () => Promise<void>) => { setErr(''); setBusy(true); try { await fn() } catch (e) { setErr(errorText(e)) } finally { setBusy(false) } }
+  const run = async (fn) => { setErr(''); setBusy(true); try { await fn() } catch (e) { setErr(errorText(e)) } finally { setBusy(false) } }
 
   const find = () => run(async () => { setRes(await searchExecutives(topic.trim())); setStep('executives') })
-  const choose = (x: Executive) => run(async () => {
+  const choose = (x) => run(async () => {
     const d = await getDates(x.id, DURATION)
     setExec(x); setDates(d); setDate(null); setSlots(null); setPick(null); setMsg(''); setStep('date')
   })
-  const chooseDate = (d: string) => run(async () => {
-    setSlots(await getSlots(exec!.id, d, DURATION)); setDate(d); setPick(null); setStep('time')
+  const chooseDate = (d) => run(async () => {
+    setSlots(await getSlots(exec.id, d, DURATION)); setDate(d); setPick(null); setStep('time')
   })
   const reloadSlots = async () => { // after a 409: refresh slots, and dates in case the day is now full
-    try { const [s, d] = await Promise.all([getSlots(exec!.id, date!, DURATION), getDates(exec!.id, DURATION)]); setSlots(s); setDates(d) } catch (e) { setErr(errorText(e)) }
+    try { const [s, d] = await Promise.all([getSlots(exec.id, date, DURATION), getDates(exec.id, DURATION)]); setSlots(s); setDates(d) } catch (e) { setErr(errorText(e)) }
   }
   const confirm = () => run(async () => {
     if (!pick || !exec) return
@@ -45,10 +45,10 @@ export function Book() {
     <p>Booked on <b>{done.executiveName}</b>'s calendar.</p>
     <p><b>{done.topic}</b><br />{DateTime.fromISO(done.startUtc).setZone(tz).toFormat('ccc d LLL yyyy, h:mm a')} ({tz}) · {DURATION} min</p></div>
 
-  const fmtTime = (iso: string, zone: string) => DateTime.fromISO(iso, { setZone: true }).setZone(zone).toFormat('h:mm a')
+  const fmtTime = (iso, zone) => DateTime.fromISO(iso, { setZone: true }).setZone(zone).toFormat('h:mm a')
 
   return <div className="card">
-    <div className="steps">{['Topic', 'Executive', 'Date', 'Time'].map((s, i) => <span key={s} className={['topic', 'executives', 'date', 'time'][i] === step ? 'on' : ''}>{i + 1}. {s}</span>)}</div>
+    <div className="steps">{STEPS.map(([key, label], i) => <span key={key} className={key === step ? 'on' : ''}>{i + 1}. {label}</span>)}</div>
     {err && <p className="error">{err}</p>}
     {step === 'topic' && <>
       <h2>What is the meeting about?</h2>
