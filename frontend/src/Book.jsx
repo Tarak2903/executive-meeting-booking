@@ -2,12 +2,12 @@ import { useState } from 'react'
 import { DateTime } from 'luxon'
 import { ApiError, createBooking, errorText, getDates, getSlots, searchExecutives, tz } from './api'
 
-const DURATION = 30
+const DURATIONS = [30, 60]
 const STEPS = [['topic', 'Topic'], ['executives', 'Executive'], ['date', 'Date'], ['time', 'Time']]
 
 export function Book() {
   const [step, setStep] = useState('topic')
-  const [topic, setTopic] = useState(''); const [notes, setNotes] = useState('')
+  const [topic, setTopic] = useState(''); const [duration, setDuration] = useState(30); const [notes, setNotes] = useState('')
   const [res, setRes] = useState(null)
   const [exec, setExec] = useState(null)
   const [dates, setDates] = useState(null)
@@ -21,19 +21,19 @@ export function Book() {
 
   const find = () => run(async () => { setRes(await searchExecutives(topic.trim())); setStep('executives') })
   const choose = (x) => run(async () => {
-    const d = await getDates(x.id, DURATION)
+    const d = await getDates(x.id, duration)
     setExec(x); setDates(d); setDate(null); setSlots(null); setPick(null); setMsg(''); setStep('date')
   })
   const chooseDate = (d) => run(async () => {
-    setSlots(await getSlots(exec.id, d, DURATION)); setDate(d); setPick(null); setStep('time')
+    setSlots(await getSlots(exec.id, d, duration)); setDate(d); setPick(null); setStep('time')
   })
   const reloadSlots = async () => { // after a 409: refresh slots, and dates in case the day is now full
-    try { const [s, d] = await Promise.all([getSlots(exec.id, date, DURATION), getDates(exec.id, DURATION)]); setSlots(s); setDates(d) } catch (e) { setErr(errorText(e)) }
+    try { const [s, d] = await Promise.all([getSlots(exec.id, date, duration), getDates(exec.id, duration)]); setSlots(s); setDates(d) } catch (e) { setErr(errorText(e)) }
   }
   const confirm = () => run(async () => {
     if (!pick || !exec) return
     try {
-      setDone(await createBooking({ executiveId: exec.id, start: pick.startUtc, durationMinutes: DURATION, topic: topic.trim(), notes: notes.trim() || undefined }))
+      setDone(await createBooking({ executiveId: exec.id, start: pick.startUtc, durationMinutes: duration, topic: topic.trim(), notes: notes.trim() || undefined }))
     } catch (e) {
       if (e instanceof ApiError && e.code === 'slot_taken') { setMsg('That time was just taken. Here are the latest times.'); setPick(null); await reloadSlots() }
       else if (e instanceof ApiError && e.code === 'executive_not_found') { setStep('topic'); throw e }
@@ -43,7 +43,7 @@ export function Book() {
 
   if (done) return <div className="card"><h2>Booked ✓</h2>
     <p>Booked on <b>{done.executiveName}</b>'s calendar.</p>
-    <p><b>{done.topic}</b><br />{DateTime.fromISO(done.startUtc).setZone(tz).toFormat('ccc d LLL yyyy, h:mm a')} ({tz}) · {DURATION} min</p></div>
+    <p><b>{done.topic}</b><br />{DateTime.fromISO(done.startUtc).setZone(tz).toFormat('ccc d LLL yyyy, h:mm a')} ({tz}) · {duration} min</p></div>
 
   const fmtTime = (iso, zone) => DateTime.fromISO(iso, { setZone: true }).setZone(zone).toFormat('h:mm a')
 
@@ -54,6 +54,7 @@ export function Book() {
       <h2>What is the meeting about?</h2>
       <input className="full" value={topic} maxLength={500} placeholder="e.g. stop phishing emails reaching staff" onChange={e => setTopic(e.target.value)} />
       <textarea className="full" value={notes} maxLength={2000} placeholder="Notes (optional)" onChange={e => setNotes(e.target.value)} />
+      <div>Duration: {DURATIONS.map(d => <button key={d} className={'btn' + (duration === d ? ' primary' : '')} onClick={() => setDuration(d)}>{d} min</button>)}</div>
       <button className="btn primary" disabled={busy || topic.trim().length < 2} onClick={find}>{busy ? 'Searching…' : 'Find the right person'}</button>
       {busy && <p className="muted">Matching your topic to the right executive, this can take up to 10 seconds…</p>}</>}
     {step === 'executives' && res && <>
@@ -75,7 +76,7 @@ export function Book() {
       {msg && <p className="error">{msg}</p>}
       {slots.slots.length === 0 ? <p className="muted">No free times left on this day.</p>
         : <div>{slots.slots.map(s => <button key={s.startUtc} className={'btn' + (pick?.startUtc === s.startUtc ? ' primary' : '')} onClick={() => { setPick(s); setMsg('') }}>{fmtTime(s.startLocal, slots.timezone)}</button>)}</div>}
-      {pick && <p>Selected: <b>{fmtTime(pick.startLocal, slots.timezone)}</b> {slots.timezone} (your time: {DateTime.fromISO(pick.startUtc).setZone(tz).toFormat('h:mm a')} {tz}), {DURATION} min</p>}
+      {pick && <p>Selected: <b>{fmtTime(pick.startLocal, slots.timezone)}</b> {slots.timezone} (your time: {DateTime.fromISO(pick.startUtc).setZone(tz).toFormat('h:mm a')} {tz}), {duration} min</p>}
       <button className="btn" onClick={() => { setStep('date'); setMsg('') }}>Back</button>
       <button className="btn primary" disabled={!pick || busy} onClick={confirm}>{busy ? 'Booking…' : 'Book meeting'}</button></>}
   </div>
